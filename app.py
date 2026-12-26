@@ -1,3 +1,4 @@
+from reporting import *
 import streamlit as st
 import plotly.express as px
 from engine import *
@@ -20,6 +21,7 @@ p=st.sidebar.radio('Workspace',pages,key='page')
 st.sidebar.divider()
 year=st.sidebar.selectbox('Year',[2026,2025])
 brand=st.sidebar.selectbox('Brand',['All',*d.Brand.unique()])
+unit=st.sidebar.selectbox("Table units",list(UNITS))
 x=d[d.Year==year]
 if brand!='All': x=x[x.Brand==brand]
 i=pages.index(p)
@@ -28,12 +30,28 @@ st.caption(f'SYNTHETIC DATA   /   GBP EX VAT   /   {year}   /   {"All brands" if
 def navigate(page):
     st.session_state.page=page
 st.title(p)
-def money(v): return f'{"−" if v<0 else ""}£{abs(v):,.0f}'
+def money(v):
+    return display(v/1e6,'£','m') if abs(v)>=1e6 else display(v)
 def metrics(**kw):
-    for col,(k,v) in zip(st.columns(len(kw)),kw.items()): col.metric(k.replace('_',' '),v)
+    for col,(k,v) in zip(st.columns(len(kw)),kw.items()):
+        col.metric(k.replace('_',' '),display(v,'','',0) if isinstance(v,int) else v)
 def table(t):
-    st.dataframe(t.round(2),hide_index=True,width='stretch')
-    st.download_button('Export CSV',t.round(2).to_csv(index=False),pages[i]+'.csv')
+    total=i in (0,1,2,3,4,8)
+    df=statement(t,total)
+    scale=UNITS[unit]
+    st.caption(f'GBP · {unit} · Deductions in parentheses · Exports in actuals' + (' · Unit cost in actuals' if 'Cost' in df else ''))
+    shown=df
+    if len(t)>500:
+        page=st.number_input('Page of 500 rows',1,(len(t)+499)//500,1)
+        shown=df.iloc[(page-1)*500:page*500]
+        if total:
+            shown=pd.concat([shown,df.tail(1)]).drop_duplicates()
+        st.caption('Sorting applies to this page. Totals and exports cover the entire selection.')
+    config={c:st.column_config.Column(LABEL.get(c,c),pinned=j==0,width=175 if c in FORMAT else 135) for j,c in enumerate(df)}
+    st.dataframe(styled(shown,scale),column_config=config,hide_index=True,width='stretch')
+    left,right=st.columns(2)
+    left.download_button('Download Excel',lambda:workbook(df,p),p+'.xlsx',mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',on_click='ignore')
+    right.download_button('Export raw CSV',t.round(2).to_csv(index=False),p+'.csv',on_click='ignore')
 def chart(t,a,b):
     frame=t.copy()
     frame[a]=frame[a].astype(str)
@@ -49,7 +67,7 @@ def chart(t,a,b):
 sales=x.Sales.sum()
 cm=x.Contribution.sum()
 if i==0:
-    metrics(Sales=money(sales),Gross_margin=f'{x.Gross.sum()/sales:.1%}',Contribution=money(cm),EBITDA=money(x.EBITDA.sum()))
+    metrics(Sales=money(sales),Gross_margin=f'{x.Gross.sum()/sales:.2%}',Contribution=money(cm),EBITDA=money(x.EBITDA.sum()))
     st.subheader('Monthly contribution and EBITDA')
     m=x.groupby('Month')[['Sales','Gross','Contribution','EBITDA']].sum().reset_index()
     chart(m,'Month',['Contribution','EBITDA'])
@@ -151,7 +169,7 @@ else:
     t['Margin %']=100*t.Contribution/t.Sales
     col=['Contribution','Gross','Margin %'][j]
     t=t.sort_values(col,ascending=j!=1)
-    st.info(f'{t.iloc[0][key]} • {col} = {t.iloc[0][col]:,.2f}')
+    st.info(f'{t.iloc[0][key]} • {LABEL.get(col,col)} = {fmt(col,1)(t.iloc[0][col])}')
     table(t)
     import os,json,urllib.request
     url=os.getenv('AI_URL')
