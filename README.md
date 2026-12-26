@@ -1,15 +1,41 @@
 # Chez Insight
-A Streamlit retail finance demo from Chez Solutions. Explore 80,000 simulated orders, investigate ledger exceptions and test how growth changes cash requirements.
 
-Start in **Group performance**, choose a brand, then open **Growth & cash**. The selected orders determine starting sales and margins. Switch on **Original £50m case** and move inventory from 90 days to 70 to see £1.64m less funding required at target sales.
+**[Open the live Streamlit demo](https://chez-insight.streamlit.app/)** · [View test runs](https://github.com/Chezhira/chez-insight/actions/workflows/ci.yml)
 
-## Run locally
-Use Python 3.12 in a virtual environment.
+[![CLI tests](https://github.com/Chezhira/chez-insight/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chezhira/chez-insight/actions/workflows/ci.yml)
+
+Chez Solutions built this retail finance demo to explore how order profitability, inventory and supplier terms affect cash. The dataset contains 80,000 fictional orders across five brands and two years. All figures are in GBP excluding VAT.
+
+## Try a decision
+
+1. In **Group performance**, select a year and brand. Find loss-making orders in **Order margins** and test a price change in **Pricing lab**.
+2. In **Growth & cash**, use the selected sales and margins or switch on **Original £50m case**. At 40% gross margin, moving from 90 to 70 inventory days reduces the target inventory requirement by £1.64m. This compares two growth plans, not cash released from existing stock.
+3. In **Reconciliation**, review a seeded difference and export the CSV. **Close review** keeps unresolved differences visible. Review notes expire with the session.
+
+## Run the CLI tests
+
+From the repository root, use Python 3.12 in an activated virtual environment and Node.js 22.
 
 ```sh
-pip install -r requirements.txt
-python test_demo.py
-streamlit run app.py
+python -m pip install -r requirements-dev.txt
+python -m pytest -v
+npm ci --ignore-scripts
+npm test
 ```
 
-[Development history and assumptions](Development.md) · Synthetic data only. Review notes last for the current session. No external services required.
+| Command | Coverage |
+| --- | --- |
+| `python -m pytest -v tests/test_finance.py` | Nine checks for population, sales, EBITDA, reconciliation and funding |
+| `python -m pytest -v tests/test_app.py` | Nine Streamlit screens and one integrated growth scenario |
+| `npm test` | Standalone simulator result, 90-day comparison and reset in jsdom |
+
+[GitHub Actions](https://github.com/Chezhira/chez-insight/actions/workflows/ci.yml) runs both jobs on pushes, pull requests and manual dispatch. Expand the pytest step for named results or download the pytest-results XML artifact. These checks do not test browser layout or external AI services.
+
+## Run the app locally
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+The demo runs without credentials. The simulator also works offline by opening Growth.html. The annual cash estimate excludes taxes, financing and timing within the year. Reconciliation records are simulated and no accounting entries are posted.
