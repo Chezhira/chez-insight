@@ -1,40 +1,65 @@
 import streamlit as st
 import plotly.express as px
 from engine import *
-st.set_page_config(page_title='Chez Insight',layout='wide')
-st.markdown("""<style>.block-container{padding-top:3rem} [data-testid=stMetric]{background:#103c40;color:white;padding:16px;border-radius:12px} [data-testid=stMetric] *{color:white!important} h1{letter-spacing:-1.6px}</style>""",unsafe_allow_html=True)
+st.set_page_config(page_title='Chez Insight · Retail finance',page_icon='📊',layout='wide')
+st.markdown("""<style>
+.block-container{padding-top:4rem;max-width:1480px}
+[data-testid=stMetric]{background:#10394a;padding:16px;border-radius:12px;border-top:3px solid #49c9ad}
+[data-testid=stMetric] *{color:white!important}
+[data-testid=stMetricValue] div{font-size:clamp(1.05rem,2vw,2rem);font-variant-numeric:tabular-nums}
+[data-testid=stPlotlyChart]{border:1px solid #dfe7eb;border-radius:14px;overflow:hidden}
+h1{letter-spacing:-1px}
+</style>""",unsafe_allow_html=True)
 @st.cache_data
 def data(): return model()
 d=data()
 pages=['Group performance','Order margins','Pricing lab','Inventory','Procurement','Reconciliation','Close review','Growth & cash','Finance desk']
-st.sidebar.title('◈ Chez Insight')
+st.sidebar.header('Chez Insight')
 st.sidebar.caption('CHEZ SOLUTIONS  /  RETAIL FINANCE')
-p=st.sidebar.radio('Workspace',pages)
+p=st.sidebar.radio('Workspace',pages,key='page')
+st.sidebar.divider()
 year=st.sidebar.selectbox('Year',[2026,2025])
 brand=st.sidebar.selectbox('Brand',['All',*d.Brand.unique()])
 x=d[d.Year==year]
 if brand!='All': x=x[x.Brand==brand]
 i=pages.index(p)
-st.caption(f'FICTIONAL GROUP   /   GBP EX VAT   /   {year}   /   {brand}   •   DEMO 1.1')
+st.sidebar.markdown('[Source & tests ↗](https://github.com/Chezhira/chez-insight)')
+st.caption(f'SYNTHETIC DATA   /   GBP EX VAT   /   {year}   /   {"All brands" if brand=="All" else brand}   /   {len(x):,} orders')
+def navigate(page):
+    st.session_state.page=page
 st.title(p)
-def money(v): return f'£{v:,.0f}'
+def money(v): return f'{"−" if v<0 else ""}£{abs(v):,.0f}'
 def metrics(**kw):
     for col,(k,v) in zip(st.columns(len(kw)),kw.items()): col.metric(k.replace('_',' '),v)
 def table(t):
     st.dataframe(t.round(2),hide_index=True,width='stretch')
     st.download_button('Export CSV',t.round(2).to_csv(index=False),pages[i]+'.csv')
 def chart(t,a,b):
-    st.plotly_chart(px.bar(t,x=a,y=b,color_discrete_sequence=['#10877d','#e99b58','#27476b'],barmode='group',height=335))
+    frame=t.copy()
+    frame[a]=frame[a].astype(str)
+    if a=='Month':
+        frame[a]=pd.to_datetime(frame[a]).dt.strftime('%b')
+    fig=px.bar(frame,x=a,y=b,color_discrete_sequence=['#007b73','#dc862b'],barmode='group',height=320)
+    fig.update_layout(paper_bgcolor='white',plot_bgcolor='white',font_color='#244052',
+        legend=dict(orientation='h',y=1.16,title_text=''),margin=dict(l=20,r=20,t=36,b=28))
+    fig.update_xaxes(type='category',title=None if a!='Supplier' else 'Supplier ID')
+    fig.update_yaxes(title='Inventory (£m)' if a=='Plan' else None,tickprefix='£' if a!='Plan' else '',gridcolor='#e3eaee')
+    fig.update_traces(hovertemplate='%{x} · £%{y:,.2f}'+('m' if a=='Plan' else '')+'<extra>%{fullData.name}</extra>')
+    st.plotly_chart(fig,theme=None,config={'displayModeBar':False})
 sales=x.Sales.sum()
 cm=x.Contribution.sum()
 if i==0:
     metrics(Sales=money(sales),Gross_margin=f'{x.Gross.sum()/sales:.1%}',Contribution=money(cm),EBITDA=money(x.EBITDA.sum()))
-    st.subheader('Monthly earnings • £')
+    st.subheader('Monthly contribution and EBITDA')
     m=x.groupby('Month')[['Sales','Gross','Contribution','EBITDA']].sum().reset_index()
     chart(m,'Month',['Contribution','EBITDA'])
     neg=x[x.Contribution<0]
     st.info(f'{len(neg):,} orders lost {money(-neg.Contribution.sum())} in total before overhead. Open Order margins to investigate.')
-    table(m)
+    left,right=st.columns(2)
+    left.button('Investigate order margins →',on_click=navigate,args=('Order margins',),width='stretch')
+    right.button('Model growth & cash →',on_click=navigate,args=('Growth & cash',),type='primary',width='stretch')
+    with st.expander('Monthly figures and CSV export'):
+        table(m)
 elif i==1:
     key=st.selectbox('Analyse by','Brand SKU Channel Supplier Campaign Carrier Region Order'.split())
     if st.checkbox('Loss-making orders only'): x=x[x.Contribution<0]
@@ -118,7 +143,7 @@ elif i==7:
     st.caption('Annual cash proxy equals EBITDA less incremental operating funding and capex. Excludes tax, financing and other cash flows.')
     table(pd.DataFrame({'Scope':[scope]*5,'Measure':['Sales','Inventory','Receivables','Payables','Net funding'],'Base £':np.array([base,initial,base*7/365,base*(1-gm)*30/365,w0])*1e6,'Target £':np.array([r,stock,r*ar/365,r*(1-m/100)*ap/365,wc])*1e6}))
 else:
-    st.caption('Local calculations • optional AI commentary via an administrator-configured endpoint')
+    st.caption('Explore the selected orders using pre-calculated financial measures.')
     q=st.selectbox('Question',['Which channel loses the most on negative orders?','Which supplier generates the most gross profit?','Which campaign has the lowest contribution margin?'])
     j=['Which channel','Which supplier','Which campaign'].index(q.split(' loses')[0].split(' generates')[0].split(' has')[0])
     key=['Channel','Supplier','Campaign'][j]

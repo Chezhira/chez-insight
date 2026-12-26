@@ -26,3 +26,10 @@ def test_growth_integration(app):
     assert "£1.64m" in app.info[0].value
     app.slider[2].set_value(90).run()
     assert "£0.00m" in app.info[0].value
+
+
+def test_dashboard_shortcut(app):
+    app.radio[0].set_value("Group performance").run()
+    next(b for b in app.button if "Model growth" in b.label).click().run()
+    assert not app.exception
+    assert app.radio[0].value == "Growth & cash"
