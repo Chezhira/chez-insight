@@ -1,0 +1,20 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Chez Insight | Growth funding</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1060px;background:#f3f5ef;color:#103c40;font:15px/1.5 system-ui;padding:3%}header,section,article{padding:22px;border-radius:16px;background:white}header{background:#103c40;color:white}small{letter-spacing:2px;font-weight:bold;color:#86e3c6}h1{font:normal clamp(28px,4vw,44px) Georgia;margin:14px 0}main,aside{display:grid;grid-template-columns:1fr 1.45fr;gap:16px;margin:16px 0}aside{grid-template-columns:repeat(3,1fr)}article b{display:block;font-size:clamp(19px,3vw,30px)}input{width:100%;accent-color:#087f72}output{float:right;font-weight:bold}label{display:block;margin-bottom:11px}h3{margin:0 0 16px}i{display:block;background:#0d897b;height:21px;border-radius:4px;margin:6px 0 16px}strong{float:right}p{padding:14px;background:#ecf5ee;border-radius:10px}button{border:0;background:#103c40;color:white;padding:10px;border-radius:8px;cursor:pointer}footer{font-size:13px} @media(max-width:630px){main,aside{grid-template-columns:1fr}article{padding:10px}}
+</style>
+<header><small>CHEZ INSIGHT　 /　 STRATEGY LAB</small><h1>How much cash will growth absorb?</h1>Furniture retail • fictional group • annual run rate in £ millions</header>
+<aside id="cards"></aside><main><section><h3>Planning assumptions</h3><form id="inputs"></form><button onclick="inputs.reset();draw()">Reset scenario</button></section><section><h3>Inventory at cost</h3><div id="bars"></div><p id="summary"></p><h3>Funding bridge</h3><div id="bridge"></div></section></main>
+<footer>Base case • £34.3m sales, 40% gross margin, 90 stock days, 7 collection days and 30 supplier days. Inventory and payables use cost of sales. Receivables use sales. All use 365 days. Operating funding excludes taxes, financing and other balances. The cash estimate assumes full conversion of EBITDA before working capital, with no other flows except capex.</footer>
+<script>
+const specs=[['Target sales £m',30,80,50,.5],['Gross margin %',20,60,40],['Stock days',30,160,70],['Collection days',0,60,7],['Supplier days',0,90,30],['EBITDA margin %',-5,18,8],['Capital spend £m',0,8,1,.1]]
+inputs.innerHTML=specs.map(([k,a,b,v,s])=>'<label>'+k+'<output></output><input type=range min='+a+' max='+b+' step='+(s||1)+' value='+v+'></label>').join('')
+const f=v=>(v<0?'−':'')+'£'+Math.abs(v).toFixed(2)+'m'
+function draw(){
+let [r,m,d,a,p,e,c]=[...inputs.querySelectorAll('input')].map(t=>{t.previousElementSibling.value=t.value;return +t.value})
+let cost=r*(1-m/100),base=20.58*90/365,old=cost*90/365,stock=cost*d/365,delta=stock-base+(r*a-34.3*7-cost*p+20.58*30)/365,profit=r*e/100
+cards.innerHTML=[['Target EBITDA',profit],['Extra operating funding',delta],['Cash after capex',profit-delta-c]].map(([k,v])=>'<article>'+k+'<b>'+f(v)+'</b></article>').join('')
+bars.innerHTML=[['Base year',base],['Target at 90 days',old],['Target at '+d+' days',stock]].map(([k,v],j)=>k+'<strong>'+f(v)+'</strong><i style="width:'+100*v/Math.max(base,old,stock)+'%;background:'+['#719190','#e2a557','#098571'][j]+'"></i>').join('')
+summary.textContent='At target sales, '+d+' stock days require '+f(Math.abs(old-stock))+(old>=stock?' less':' more')+' inventory than 90 days. Check supplier lead times and stockout risk before changing purchase orders.'
+bridge.innerHTML=[['Inventory increase',stock-base],['Receivables increase',(r*a-34.3*7)/365],['Less payables increase',-(cost*p-20.58*30)/365],['Net investment',delta]].map(([k,v])=>'<div>'+k+'<strong>'+f(v)+'</strong></div>').join('')
+}inputs.oninput=draw;draw()
+</script></html>
