@@ -9,6 +9,45 @@
 
 Chez Solutions built this retail finance demo to explore how order profitability, inventory and supplier terms affect cash. The dataset contains 80,000 fictional orders across five brands and two years. All figures are in GBP excluding VAT.
 
+## Business problem
+
+Which orders lose money after delivery, fees, advertising and expected returns? How much stock would a growth plan require? Which differences still need investigation before close? The demo uses one order population to explore these questions across five brands.
+
+## Current architecture
+
+[engine.py](engine.py) generates the orders and calculates the financial measures. [app.py](app.py) applies the year and brand filters and presents nine Streamlit screens.
+
+```mermaid
+flowchart TD
+    A[Synthetic orders and cost assumptions] --> B[Order economics]
+    B --> C[Selected year and brand]
+    C --> D[Group performance]
+    C --> E[Order margins and Pricing lab]
+    C --> F[Inventory and Procurement]
+    C --> G[Seven simulated reconciliations]
+    G --> H[Reconciliation and Close review]
+    D --> I[Growth and cash]
+    J[Original £50m scenario] --> I
+    D --> K[Finance desk]
+    K -.-> L[Optional AI commentary]
+```
+
+The original growth case uses fixed starting assumptions. The dynamic case uses the selected sales and margins. AI commentary requires a configured endpoint and a user action. Python calculates the figures independently of the AI service.
+
+## Financial Rules and Verification Framework
+
+| Area | Rule | Verification |
+| --- | --- | --- |
+| Population | 80,000 unique orders across 1,500 SKUs | Check order count, unique IDs and SKU count |
+| Sales | List price less discount | Tie annual totals to the generation targets of £30.1m for 2025 and £34.3m for 2026 |
+| Profitability | Gross profit = sales less product and inbound costs. Contribution deducts delivery, fees, ads and expected returns. Modelled EBITDA deducts allocated overhead. | Recalculate each order's EBITDA from the underlying components within £0.005 |
+| Reconciliation | Gap = posted less expected, compared in integer pence | Check 23 seeded differences per rule, gap values, a clean sample and a filtered sample |
+| Working capital | Inventory + receivables − payables, using a 365-day year | Check funding arithmetic and the effect of changing inventory days |
+
+See [financial tests](tests/test_finance.py) and [screen tests](tests/test_app.py). The seven comparisons cover delivered sales, settlements, warehouse issues, purchase orders, advertising, returns and EBITDA. The demo copies expected values and injects differences. This tests exception handling. Independent source agreement requires separate source records.
+
+**Close review** requires a note to record a decision. Marking a difference reviewed leaves it outstanding. The close warning is advisory and the demo cannot lock an accounting period.
+
 ## Try a decision
 
 1. In **Group performance**, select a year and brand. Find loss-making orders in **Order margins** and test a price change in **Pricing lab**.
@@ -42,3 +81,26 @@ python -m streamlit run app.py
 ```
 
 The demo runs without credentials. The simulator also works offline by opening Growth.html. The annual cash estimate excludes taxes, financing and timing within the year. Reconciliation records are simulated and no accounting entries are posted.
+
+## Target production architecture
+
+The following design is a roadmap. Live connectors, independent source validation and persistent approvals are outside the current demo.
+
+```mermaid
+flowchart TD
+    A[Stores and marketplaces] --> E[Import and validate source totals]
+    B[Warehouse and inventory] --> E
+    C[Accounting and ERP] --> E
+    D[Marketing and payments] --> E
+    E --> F[Financial rules and verification]
+    F --> G[Commercial intelligence]
+    F --> H[Financial control]
+    F --> I[Working capital]
+    H --> J[Exception evidence and sign-off]
+    G --> K[Executive dashboard]
+    J --> K
+    I --> K
+    K -.-> L[Optional AI commentary]
+```
+
+Before operational use, reject incomplete or duplicate imports, reconcile independent records, retain reviewer evidence and require successful retesting before close approval.
